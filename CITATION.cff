@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite the accompanying technical report."
+title: "Network-Induced Bottlenecks in Distributed AI Safety Oversight"
+type: software
+authors:
+  - family-names: Mohanty
+    given-names: Sidhant
+preferred-citation:
+  type: report
+  title: "Network-Induced Bottlenecks in Distributed AI Safety Oversight"
+  authors:
+    - family-names: Mohanty
+      given-names: Sidhant
+  year: 2026
+  month: 12

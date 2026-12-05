@@ -1,0 +1,293 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,mathtools,booktabs,longtable,array,enumitem,needspace}
+\usepackage{xcolor,hyperref,fancyhdr,graphicx,caption,placeins,float,ragged2e,tabularx}
+\input{tikz/style.tex}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=navy,citecolor=navy,pdftitle={Network-Induced Bottlenecks in Distributed AI Safety Oversight},pdfauthor={Sidhant Mohanty}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Network-induced bottlenecks in AI safety oversight}\fancyhead[R]{\small December 2026}\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\setlist{nosep,leftmargin=1.5em}
+\newtheorem{proposition}{Proposition}[section]
+\theoremstyle{remark}\newtheorem{remark}[proposition]{Remark}
+\setlength{\emergencystretch}{2em}\setlength{\tabcolsep}{4pt}\captionsetup{hypcap=false,font=small}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcommand{\kmax}{\kappa_{\max}}
+\newcommand{\E}{\mathbb E}
+% Author name for the public report.
+\newcommand{\reportauthor}{Sidhant Mohanty}
+\title{\color{navy}\textbf{Network-Induced Bottlenecks in Distributed AI Safety Oversight}}
+\author{\reportauthor}
+\date{5 December 2026}
+\newcommand{\plotfig}[4]{\begin{figure}[H]\centering\includegraphics[width=#1\linewidth]{#2}\caption{#3}\label{#4}\end{figure}}
+\begin{document}
+\maketitle\vspace{-0.75em}
+\begin{abstract}
+The ability of a network of AI safety evaluation institutions to process its workload depends not merely on the amount of evaluation capacity available to it, but also on the distribution of work among its constituent institutions. We study a simple instance of this problem wherein each institution generates Poisson requests, refers them to its neighbours, and processes incoming requests through an M/M/1 queue. A quantity $\kappa_i$ introduced by Cantwell, Kirkley and Newman in their work on the generalised friendship paradox admits a useful interpretation in this setting: it is the ratio of the arrival rate at institution $i$ to the average arrival rate across the network. We use it to obtain a stability condition and derive an allocation of a fixed service budget which minimises the largest institutional mean sojourn time. We illustrate the results on four synthetic networks, corroborate the queueing predictions by discrete-event simulations, and examine the sensitivity of our findings to the choice of graph. The analysis is intended as a small mathematical exercise in technical AI governance; it does not purport to measure the capacities of existing institutions.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+Model evaluations are one means by which policymakers might come to know something about the risks posed by increasingly capable AI systems. Shevlane et al.~\cite{shevlane2023} discuss evaluations for extreme risks, while Anderljung et al.~\cite{anderljung2023} place pre-deployment assessments and external scrutiny within a broader regulatory framework. An interesting question here is not merely what constitutes a good evaluation, but whether the institutions tasked with conducting evaluations have the capacity to do so in a timely manner.
+
+Consider a number of such institutions. Suppose that they can refer work to one another. The 2024 mission statement of the International Network of AI Safety Institutes~\cite{aisi2024}, for instance, envisages joint testing and the sharing of evaluation results. There is precedent, then, for thinking about evaluation capacity in terms of an interconnected set of institutions (though the mission statement does not specify the referral mechanism we assume below). We are interested in one rather narrow question: to what extent does the topology of such a network constrain its ability to process evaluations?
+
+A seemingly reasonable metric of the adequacy of our oversight apparatus would be the ratio of aggregate demand to aggregate capacity. The problem, of course, is that capacity at one institution cannot necessarily alleviate a bottleneck at another. Suppose the system receives 30 requests per unit time and can process 50; what good is the excess capacity at a peripheral institution if a vast majority of the evaluations are assigned to one institution which can process only a fraction of them?
+
+There is a second problem here. It is not merely the number of neighbours of an institution that matters, but how many \emph{other} institutions those neighbours can refer requests to. This is where the work of Cantwell et al.~\cite{cantwell2021} on the generalised friendship paradox becomes particularly useful. We borrow their quantity $\kappa_i$ and give it a queueing-theoretic interpretation via Poisson splitting and superposition. The application is ours; the network identity and M/M/1 results are established mathematics~\cite{shortle2018}.
+
+\subsection{Related work}
+The underlying problem of congestion induced by network structure is, of course, hardly new. Zhao et al.~\cite{zhao2005,zhao2007} study how routing, nodal processing capacities and network topology affect the onset of congestion in communication networks. Capacity assignment under a fixed budget has an even longer history: Kleinrock~\cite{kleinrock1968} derives optimal assignments for mean message delay, and Pollett~\cite{pollett2009} studies the corresponding problem for more general queueing networks. In contrast to packet traffic that may traverse several intermediate nodes, our requests undergo precisely one referral and one service operation. This rather restrictive assumption is what allows us to identify the incoming arrival rate with Cantwell et al.'s quantity and to treat the receiving queues independently. We choose the worst institutional mean sojourn time as our objective, rather than the mean delay across requests. The distinction between these objectives is discussed in Section~\ref{sec:policy}.
+
+There is also a distinction to be made between conducting evaluations and inducing a meaningful response to their findings. Casper et al.~\cite{casper2026}, in a recent study of publicly documented responses to third-party frontier AI evaluations, examine the latter problem. Our exercise concerns the former: it tells us nothing about the quality of an evaluation, nor whether its results will induce the developer or regulator to take appropriate action.
+
+Sections~\ref{sec:model} and~\ref{sec:theory} formulate the model and derive the three propositions. Section~\ref{sec:experiments} illustrates them on four synthetic networks. The purpose is not to propose a new general theory of congestion, but to see what an established network statistic and a particularly simple queueing model might tell us about the distribution of oversight capacity.
+
+\begin{center}\begin{minipage}{\linewidth}
+\small
+\captionof{table}{Frequently used notation. The network quantities $n$, $A_{ij}$, $k_i$ and $\kappa_i$ follow Cantwell et al.~\cite{cantwell2021}; the remaining quantities describe the queueing model.}\label{tab:notation}
+\begin{tabular}{P{.24\textwidth}P{.68\textwidth}}
+\toprule Symbol & Meaning\\ \midrule
+$n,G,A_{ij}$ & Number of institutions, referral graph and adjacency entry\\
+$k_i,\bar{k},\kappa_i$ & Degree, mean degree, and the quantity $\sum_j A_{ij}/k_j$\\
+$\lambda,\lambda_i$ & Request generation rate per institution and arrival rate at institution $i$\\
+$\mu_i,B$ & Service rate at institution $i$ and total service budget\\
+$\rho_i,\bar\rho$ & Local utilisation and aggregate demand divided by aggregate service capacity\\
+$W_i,W_{q,i},L_i$ & Mean sojourn time, mean waiting time and mean number of requests in system\\
+$s_i,W_{\rm sys}$ & Residual capacity $\mu_i-\lambda_i$ and request-weighted mean sojourn time\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{System model}\label{sec:model}
+We consider a network of evaluation institutions, represented by a simple, static, connected, undirected graph $G$ on $n\geq2$ nodes. Let $A_{ij}=1$ if institutions $i$ and $j$ can refer work to one another, and $A_{ij}=0$ otherwise. In keeping with the notation of Cantwell et al., the degree of node $i$ is $k_i=\sum_j A_{ij}$. Connectivity ensures $k_i>0$ for every node.
+
+
+\subsection{Request generation and referral}
+Each institution independently generates requests according to a Poisson process of rate $\lambda>0$. A request from institution $j$ is referred to exactly one of its $k_j$ neighbours, chosen uniformly and independently of all other requests. We do not allow an institution to refer work to itself; once the receiving institution completes the evaluation, the request leaves the system. The receiving institutions process requests on a first-come, first-served (FCFS) basis through single servers with independent exponentially distributed service times of rates $\mu_i>0$. The queues have no upper bound on their lengths. The choice of recipient and service requirement is independent of the generation of requests.
+
+By Poisson splitting, the requests generated by $j$ and referred to $i$ form a Poisson process with rate $\lambda A_{ij}/k_j$. By superposition of the independent streams from different institutions, the arrival process at $i$ is itself Poisson, with rate
+\begin{equation}\label{eq:kappa}
+ \lambda_i=\lambda\sum_j\frac{A_{ij}}{k_j}=\lambda\kappa_i,\qquad
+ \kappa_i:=\sum_j\frac{A_{ij}}{k_j}.
+\end{equation}
+The definition of $\kappa_i$ is precisely Eq.~(6) of Cantwell et al.~\cite{cantwell2021} (arXiv version). We use the term \emph{network-induced workload multiplier} for its interpretation in this problem. Note that we use $\lambda$ for the rate of generation of requests, not for the mean degree of a Poisson random graph; the latter is denoted by $\bar{k}$ here.
+
+What makes $\kappa_i$ interesting here is that the contribution of neighbour $j$ to the workload at $i$ is inversely proportional to $k_j$. Consider a six-node star, for instance. The hub has $\kappa_{\rm hub}=5$ since each leaf has no alternative referral partner; conversely $\kappa_{\rm leaf}=1/5$ at each leaf. Despite generating requests at exactly the same rate, the hub receives 25 times as much work as any one leaf. But does that mean we could simply use the degree $k_i$ as a proxy for the workload? Figure~\ref{fig:same-degree} illustrates why the answer is, in general, no. Both focal nodes have precisely two neighbours; what differs is the set of alternative referral partners available to each of those neighbours.
+\begin{figure}[H]
+\centering\resizebox{.97\linewidth}{!}{\input{tikz/same_degree.tex}}
+\caption{Identical degrees, different incoming workloads. The two focal nodes are taken from the seeded Barab\'asi--Albert graph used in Section~\ref{sec:experiments}; labels are the zero-based indices in the notebook. Arrows show the incoming streams and their rates, not all edges of the graph. Both nodes have $k_i=2$, but their $\kappa_i$ values (and hence their arrival rates at any common $\lambda$) differ by a factor of approximately 5.89.}\label{fig:same-degree}
+\end{figure}
+
+\subsection{Queueing model}
+Poisson marking also implies that arrival streams at distinct receiving institutions are independent. We thus have $n$ independent M/M/1 queues, with utilisations $\rho_i=\lambda_i/\mu_i$. The stationary quantities for a queue satisfying $\rho_i<1$ are~\cite{shortle2018}
+\begin{equation}\label{eq:mm1}
+ W_i=\frac{1}{\mu_i-\lambda_i},\qquad W_{q,i}=\rho_i W_i,\qquad L_i=\lambda_iW_i=\frac{\rho_i}{1-\rho_i}.
+\end{equation}
+Here $W_i$ includes both the time spent waiting for an evaluation and the time taken to conduct it. At $\rho_i\geq1$ the queue has no stationary distribution; the stationary expressions in \eqref{eq:mm1} do not apply.
+
+\section{Theoretical analysis}\label{sec:theory}
+\subsection{Conservation of workload and stability}
+\begin{proposition}[Conservation of workload]\label{prop:conservation}
+For every admissible referral graph,
+\begin{equation}\label{eq:conservation}
+ \sum_{i=1}^{n}\kappa_i=n,\qquad \sum_{i=1}^{n}\lambda_i=n\lambda.
+\end{equation}
+\end{proposition}
+\begin{proof}
+The first identity is Eq.~(7) of Cantwell et al.~\cite{cantwell2021}. For completeness, summing \eqref{eq:kappa} over receiving nodes gives
+\[
+ \sum_i\kappa_i=\sum_{i,j}\frac{A_{ij}}{k_j}
+ =\sum_j\frac{1}{k_j}\sum_i A_{ij}=\sum_j1=n.
+\]
+Multiplication by $\lambda$ gives the second identity.
+\end{proof}
+In other words, the referral mechanism changes the distribution of work across the network without changing the total amount of work generated. This lets us examine the effects of changing the topology while holding aggregate demand fixed.
+
+\Needspace{8\baselineskip}\begin{proposition}[Network-dependent stability]\label{prop:stability}
+Suppose each institution has the same service rate $\mu_i=\mu$. The system admits a stationary distribution if and only if
+\begin{equation}\label{eq:threshold}
+ \lambda<\frac{\mu}{\kmax},\qquad \kmax=\max_i\kappa_i.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Every constituent M/M/1 queue must be stable, i.e. $\lambda_i<\mu$ for every $i$. Substituting \eqref{eq:kappa} and taking the maximum over $i$ gives $\lambda\kmax<\mu$.
+\end{proof}
+By Proposition~\ref{prop:conservation}, the aggregate utilisation under uniform capacity is $\bar\rho=\lambda/\mu$ and $\kmax\geq1$. If $\kmax>1$, there is consequently an interval of aggregate loads,
+\begin{equation}\label{eq:gap}
+ \frac{1}{\kmax}\leq\bar\rho<1,
+\end{equation}
+for which the system has sufficient total service capacity, but at least one of its queues has no stationary distribution.
+
+Consider a regular graph, wherein $\kappa_i=1$ for every $i$. The usual condition $\lambda<\mu$ suffices for stationarity. Contrast this with the $n$-node star, wherein $\kappa_{\rm hub}=n-1$ and $\kappa_{\rm leaf}=1/(n-1)$. The stability threshold for aggregate utilisation is $1/(n-1)$: adding more leaves to the star (all else equal) actually lowers the proportion of aggregate capacity that can be utilised in a stationary regime. This effect is not merely a consequence of the number of edges: a six-node path has the same number of edges as the six-node star, but $\kappa_{\max}=3/2$ rather than 5, and hence a critical aggregate utilisation of $2/3$ rather than $1/5$.
+
+
+\subsection{Allocation of a fixed service budget}\label{sec:allocation}
+Now, one may argue that this is less a problem with the topology of the network per se than with our peculiar choice of capacity allocation, and this would be a fair point. Suppose we were allowed to redistribute capacity across institutions, while neither changing the referral graph nor increasing the total budget. How might we do so if our objective is to minimise the mean delay at the worst-performing institution?
+
+\begin{proposition}[Minimax-optimal capacity allocation]\label{prop:minimax}
+Let $B>n\lambda$ be the total, continuously divisible service budget. Among allocations satisfying $\sum_i\mu_i=B$ and $\mu_i>\lambda_i$ for every $i$, the unique minimiser of $\max_i W_i$ is given by
+\begin{equation}\label{eq:optimal}
+ \mu_i^*=\lambda\kappa_i+\frac{B-n\lambda}{n},\qquad W_{\max}^*=\frac{n}{B-n\lambda}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Let $s_i=\mu_i-\lambda_i$ denote the residual capacity of institution $i$. From Proposition~\ref{prop:conservation},
+\[
+ \sum_i s_i=B-\sum_i\lambda_i=B-n\lambda.
+\]
+By \eqref{eq:mm1}, minimising $\max_i W_i$ is equivalent to maximising $\min_i s_i$ over positive $s_i$ with this fixed sum. We have
+\[
+ \min_i s_i\leq\frac{1}{n}\sum_i s_i=\frac{B-n\lambda}{n},
+\]
+with equality if and only if every $s_i$ equals the arithmetic mean. The allocation $s_i=(B-n\lambda)/n$ is feasible since $B>n\lambda$; it attains the bound and is unique. Substituting in $\mu_i=\lambda_i+s_i$ gives \eqref{eq:optimal}.
+\end{proof}
+The solution consists of two parts: (i) allocate sufficient capacity to meet the mean workload of each institution; (ii) divide the remaining capacity equally. Notice that we equalise residual capacity, \emph{not} utilisation, a distinction which matters in Section~\ref{sec:policy}.
+
+
+For the experiments, we compare three allocations under the same service budget $B$. These are uniform allocation, degree-proportional allocation (using the degree as a proxy for demand) and workload-informed allocation as in Proposition~\ref{prop:minimax}.
+\begin{table}[H]\centering\small
+\caption{The three capacity allocation rules. All allocate precisely the same total service budget $B$.}\label{tab:rules}
+\begin{tabular}{@{}l l@{}}\toprule
+Allocation & Service rate $\mu_i$\\\midrule
+Uniform & $B/n$\\
+Degree-proportional & $Bk_i/\sum_j k_j$\\
+Workload-informed (equal slack) & $\lambda\kappa_i+(B-n\lambda)/n$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Computational experiments}\label{sec:experiments}
+\subsection{Experimental design}
+We consider four synthetic graphs, each with $n=50$ nodes: a random 4-regular graph, an Erd\H{o}s--R\'enyi (ER) $G(n,m)$ graph~\cite{erdos1959} with $m=100$, conditioned on connectivity, a Barab\'asi--Albert (BA) preferential-attachment graph~\cite{barabasi1999} with two attachment edges per additional node, and a star. The first three have approximately the same number of edges; the star is sparser, and is meant to illustrate an extreme case rather than serve as a density-controlled comparison. We use seed 42 for the main experiments. The companion notebook contains the graph construction, the simulations, the exported figures and the numerical results. No real institutional data enter these experiments. Figure~\ref{fig:topologies} shows the four actual graph realisations at the common load used in the allocation experiment.
+\begin{figure}[H]
+\centering\resizebox{.95\linewidth}{!}{\input{tikz/network_topologies.tex}}
+\caption{The four experimental graphs at aggregate utilisation $\bar\rho=0.60$ under uniform capacity. Node area is an increasing affine function of $\log(1+\kappa_i)$ on a common scale; burgundy denotes a nonstationary queue. The critical load in each panel is $1/\kappa_{\max}$, and is itself excluded from the stationary regime. The graph layouts are illustrative; the edges, workloads and queue classifications are calculated from the seeded graphs.}\label{fig:topologies}
+\end{figure}
+
+\subsection{Network-induced workload and stability}
+Table~\ref{tab:workload} gives the maximum value of $\kappa_i$ in each graph and the corresponding stability threshold under uniform service rates. The arithmetic mean of $\kappa_i$ is 1 in all four cases, as it ought to be by Proposition~\ref{prop:conservation}. What differs considerably is its distribution across nodes (Figure~\ref{fig:workload}).
+\begin{table}[H]\centering
+\small\begin{tabular}{@{}lrrrr@{}}\toprule
+Network & Edges & Mean $\kappa_i$ & $\kmax$ & Critical $\bar\rho$ \\
+\midrule
+Regular &100&1.000&1.000&100.00\%\\
+ER &100&1.000&2.393&41.79\%\\
+BA &96&1.000&9.579&10.44\%\\
+Star &49&1.000&49.000&2.04\%\\
+\bottomrule\end{tabular}
+\caption{Workload and stability summaries for the four seeded graphs. Stationarity requires strictly less than the critical load.}\label{tab:workload}
+\end{table}
+\plotfig{.65}{figures/workload_distribution.pdf}{The sorted $\kappa_i$ values for the four seeded graphs. The vertical axis is logarithmic, and the dashed horizontal line denotes $\kappa_i=1$. The star has one hub and 49 identically loaded leaves.}{fig:workload}
+Recall the example in Figure~\ref{fig:same-degree}: nodes 7 and 48 in the BA realisation have the same degree but very different arrival rates. The discrepancy is due entirely to the degrees of their neighbours.
+
+\plotfig{.88}{figures/stability_thresholds.pdf}{Left: maximum local utilisation as a function of aggregate utilisation under uniform service rates. The dashed line is the stability boundary. Right: fraction of institutions whose queues are not stationary.}{fig:stability}
+At an aggregate utilisation of $0.6$, the regular graph has no nonstationary queues, whereas the ER and BA graphs both have six each. The star has only one overloaded institution. Now, if we were to take the fraction of institutions operating within capacity as a measure of how well the network is faring, we might conclude that the star is faring rather better than the two random graphs. But that one institution in the star receives $98\%$ of all evaluation requests. In this case, the metric would obscure precisely that part of the system which we ought to be concerned about.
+
+\subsection{Validation by discrete-event simulation}
+We next check that the assumptions leading to \eqref{eq:kappa} and \eqref{eq:mm1} have been implemented correctly. For each graph we take $\mu_i=1$ and $\lambda=0.65/\kmax$ so that the utilisation of the busiest institution is $0.65$. We generate 220,000 requests from a Poisson process of rate $n\lambda$. Each request is assigned to a uniformly drawn source node and then to a uniformly drawn neighbour of that source. The first 20,000 arrivals serve as warm-up and are excluded from the estimates. This procedure is equivalent in distribution to generating an independent Poisson process at every source; it does not use the theoretically calculated $\lambda_i$ to assign requests.
+
+Let $C_i$ be the scheduled completion time of the last request assigned to institution $i$ (initially zero). If request $r$ arrives at time $t_r$ at $i$, we draw $S_r\sim\operatorname{Exp}(\mu_i)$ independently and update
+\begin{equation}\label{eq:sim}
+ C_i\leftarrow\max(t_r,C_i)+S_r.
+\end{equation}
+The sojourn time of that request is $C_i-t_r$. To compare the simulated and theoretical system-level mean delay, we weight the mean sojourn time at each receiving institution by its share of all arrivals:
+\begin{equation}\label{eq:systemmean}
+ W_{\rm sys}=\frac{\sum_i\lambda_iW_i}{n\lambda}=\frac{1}{n}\sum_i\kappa_iW_i.
+\end{equation}
+\plotfig{.88}{figures/simulation_validation.pdf}{Analytical and simulated node-level arrival rates (left) and mean sojourn times (right). The diagonal denotes equality. Estimates for nodes with few arrivals, e.g. the leaves of the star, have greater sampling variability.}{fig:validation}
+\begin{table}[H]\centering
+\small\begin{tabular}{@{}lrrrr@{}}\toprule
+Network & Theory & Simulation & Abs. error & Median node error \\\midrule
+Regular &2.8571&2.8643&0.25\%&4.41\%\\
+ER &1.5704&1.5663&0.26\%&1.91\%\\
+BA &1.4938&1.5032&0.63\%&1.82\%\\
+Star &2.8200&2.7958&0.86\%&6.95\%\\
+\bottomrule\end{tabular}
+\caption{Request-weighted mean sojourn times (arbitrary time units) and absolute relative errors. Different $\lambda$ values make this a validation, not a performance comparison.}\label{tab:validation}
+\end{table}
+The request-weighted mean sojourn times agree to within $1\%$ in these four runs (Table~\ref{tab:validation}). This is not the case for every individual institution: for instance, the least-frequently selected leaf of the star receives only 64 observations after warm-up. We should expect considerably more noise in the corresponding estimate of its mean delay. Also note that we choose a different $\lambda$ for each graph here; this experiment is meant to corroborate the queueing predictions, not to compare the performance of the four graphs under the same aggregate workload.
+
+\subsection{Comparison of resource allocation policies}\label{sec:policy}
+We now fix $\lambda=0.6$ and $B=50$ for all four graphs, so that the aggregate workload is 30 and the aggregate utilisation is $0.6$. In this setting, Proposition~\ref{prop:minimax} predicts $W_i^*=2.5$ at every institution under workload-informed allocation. Table~\ref{tab:policy} reports the analytical queueing metrics under each policy. A dash denotes the absence of a stationary system-level delay. In the notebook, a tolerance of $10^{-12}$ is used when testing the stability boundary.
+\begin{table}[H]\centering
+\small\begin{tabular}{@{}llrrrr@{}}\toprule
+Network & Allocation & $\max_i\rho_i$ & Nonstat. & $\max_i W_i$ & $W_{\mathrm{sys}}$ \\
+\midrule
+Regular & All three & .6000 & 0/50 & 2.500 & 2.500\\
+\addlinespace
+ER & Uniform & 1.4357 & 6/50 & -- & --\\
+ & Degree & 1.0000 & 1/50 & -- & --\\
+ & Workload & .7821 & 0/50 & 2.500 & 2.500\\
+\addlinespace
+BA & Uniform & 5.7474 & 6/50 & -- & --\\
+ & Degree & .9196 & 0/50 & 8.276 & 2.478\\
+ & Workload & .9349 & 0/50 & 2.500 & 2.500\\
+\addlinespace
+Star & Uniform & 29.4000 & 1/50 & -- & --\\
+ & Degree & 1.1760 & 1/50 & -- & --\\
+ & Workload & .9866 & 0/50 & 2.500 & 2.500\\
+\bottomrule\end{tabular}
+\caption{Stationary analysis at the common budget and demand. The ER degree allocation has a critically loaded queue, rather than a strictly overloaded one.}\label{tab:policy}
+\end{table}
+Perhaps the most interesting result in Table~\ref{tab:policy} is the comparison of the two stable allocations on the BA graph. Degree-proportional allocation yields a lower maximum utilisation, and even a marginally lower request-weighted mean sojourn time ($2.478$ instead of $2.500$). And yet the largest institutional mean delay is $8.276$, as opposed to $2.500$ under the workload-informed policy. This might seem somewhat counterintuitive until we recall that
+\[
+ W_i=\frac{1}{\mu_i(1-\rho_i)}.
+\]
+Utilisation is a measure of the \emph{fraction} of capacity in use; it does not tell us the absolute amount of capacity available to service additional requests. A large institution operating at $90\%$ utilisation can thus have a smaller mean delay than a considerably smaller institution operating at, say, $70\%$ utilisation. The workload-informed policy lowers the worst institutional mean by $69.8\%$ in this example, but it does not minimise the request-weighted mean. Of course, which of these quantities we ought to minimise in an actual oversight apparatus is itself a policy question.
+\begin{figure}[H]
+\centering\resizebox{.99\linewidth}{!}{\input{tikz/capacity_allocation.tex}}
+\caption{Three allocations of the same budget on the same BA graph. Node positions and sizes are held fixed; colours distinguish intervals of the residual capacity $s_i$ (the intervals are chosen for visualisation, not additional stability thresholds). With the workload-informed allocation all nodes have $s_i=0.4$. The uniform allocation has no stationary system-wide delay, even though many individual queues are stationary.}\label{fig:allocation}
+\end{figure}
+
+Indeed, the classical square-root allocation of Kleinrock~\cite[Theorem 1]{kleinrock1968}, expressed in our notation for identical units of work and a fixed budget, minimises $W_{\rm sys}$ in \eqref{eq:systemmean} by assigning residual capacity in proportion to $\sqrt{\lambda_i}$, rather than equally:
+\begin{equation}\label{eq:sqrt}
+ \mu_i^{\rm mean}=\lambda_i+(B-n\lambda)\frac{\sqrt{\lambda_i}}{\sum_j\sqrt{\lambda_j}}.
+\end{equation}
+The distinction follows directly from Cauchy--Schwarz: $(\sum_i\sqrt{\lambda_i})^2\leq (\sum_i\lambda_i/s_i)(\sum_i s_i)$, with equality for $s_i\propto\sqrt{\lambda_i}$. We mention this established result to clarify the choice of objective, not to add a fourth experimental policy.
+
+Stationary delay is of little use as a comparative metric when some of our policies produce nonstationary queues. We therefore simulate 60,000 requests from empty queues and count the number whose scheduled completion times exceed the time of the final arrival. Within each run we use the same arrivals, routing choices and unit-exponential service requirements for all three policies (rescaling the latter according to the service rate). Figure~\ref{fig:backlog} gives the mean and sample standard deviation over eight additional runs, using seeds 43--50. The mean observation horizon is approximately 2,002.1 time units.
+\plotfig{.77}{figures/replicated_backlog.pdf}{Number of unfinished requests at the final arrival, mean $\pm$ one sample standard deviation over eight runs (logarithmic vertical axis). These are finite-horizon backlogs, not stationary queue-length estimates.}{fig:backlog}
+The magnitude of the backlog in the star under uniform allocation is readily explained. The hub receives requests at rate $29.4$ and completes them at rate $1$ when busy; we would thus expect the backlog to grow asymptotically at rate $28.4$. Over the mean observation horizon this corresponds to roughly 56,859 unfinished requests, as against a simulated mean of 56,773.4. The discrepancy is small given the stochastic fluctuations. To be precise, a critically loaded queue ($\rho_i=1$) does not have positive linear backlog drift, but is nonstationary nonetheless; neither case admits the stationary formula \eqref{eq:mm1}.
+
+\subsection{Sensitivity to network realisation}
+To check whether our random graphs are atypical, we repeat the analytical comparisons for 100 ER graphs (conditional on connectivity) and 100 BA graphs, using seeds 0--99 with the original graph parameters. Table~\ref{tab:ensemble} gives the resulting thresholds and counts of stationary systems at $\lambda=0.6$ and $B=50$.
+\begin{table}[H]\centering
+\small\begin{tabular}{@{}lrr rrr@{}}\toprule
+ & \multicolumn{2}{c}{Critical utilisation} & \multicolumn{3}{c}{Stable graphs / 100}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+Ensemble & Range & Median & Uniform & Degree & Workload\\\midrule
+ER &23.26--54.05\%&39.25\%&0&21&100\\
+BA &10.03--32.35\%&17.96\%&0&100&100\\
+\bottomrule\end{tabular}
+\caption{Sensitivity to graph realisation. These are sampled ranges, not theoretical bounds.}\label{tab:ensemble}
+\end{table}
+The original BA graph does indeed have a rather low threshold relative to the other BA realisations (10.44\%, against a sample median of 17.96\%). Degree-proportional allocation fares quite well across this sample of BA graphs, but markedly less well on the ER graphs. The stability of all workload-informed allocations is, of course, a consequence of Proposition~\ref{prop:minimax}, and the fact that this occurs in all 200 realisations is a check of our implementation rather than further evidence for a mathematical result. These ranges and counts are descriptive of the sampled graphs; they are neither ensemble-wide bounds nor estimates of the performance of actual institutions.
+
+\section{Governance implications and limitations}\label{sec:discussion}
+There are two rather different issues at play here. The first is how we measure the adequacy of our oversight capacity. A network may have sufficient resources in aggregate without those resources being available where they are needed. Even a measure of the fraction of institutions operating within capacity can be misleading, as the star example shows. We ought therefore to examine the distribution of requests across institutions, not merely the aggregate demand or the number of evaluators.
+
+The second issue concerns the allocation of resources. In our setting the degree of an institution is not a complete descriptor of its workload. Cantwell et al.'s quantity $\kappa_i$ is a better descriptor precisely because of the referral mechanism we have assumed. Now, one may argue that there is no particular reason to expect actual institutions to choose referral partners uniformly at random, and one would be right. The quantity we really need is the arrival rate at each institution. The equal-slack argument in Proposition~\ref{prop:minimax} remains valid for arbitrary known Poisson arrival rates in the same queueing model; empirically estimating referral flows would be far more useful than merely estimating the adjacency matrix.
+
+Of course, there are several caveats. Evaluations differ in cost and urgency, and institutions may have different legal mandates, expertise or access to model weights. Hiring additional evaluators need not increase the service rate of an existing server in direct proportion to funding (it might instead yield a multi-server queue with coordination overheads). Arrivals may be bursty, and reallocating capacity may itself change referral patterns. These are substantive restrictions of our model, not merely details of implementation. We do not estimate actual institutional service or arrival rates.
+
+Even if one were to grant all the premises of our model, there remains the question of what we ought to minimise. If the concern is the probability of high-risk systems being released before their evaluations are complete, the largest institutional mean sojourn time is at best a proxy for the desired quantity. As the BA example shows, even the seemingly similar objectives of minimising the worst institutional mean and minimising the mean experienced by requests need not agree. Our model is useful partly because it makes this distinction explicit, not because it resolves the choice of objective.
+
+\section{Conclusion}
+We have examined one mechanism by which localised bottlenecks may arise in a network of AI safety evaluation institutions. Cantwell et al.'s $\kappa_i$ has a natural interpretation as a workload multiplier under uniform one-step referrals. The resulting stability condition distinguishes sufficient aggregate capacity from sufficient capacity at every institution, and the equal-slack allocation minimises the worst institutional mean delay under a fixed service budget. The numerical results illustrate these consequences of the model, not the measured performance of existing institutions.
+
+{\small\begin{thebibliography}{99}
+\setlength{\itemsep}{2pt}
+\bibitem{shevlane2023} T. Shevlane et al. Model evaluation for extreme risks. 2023. \href{https://arxiv.org/abs/2305.15324}{arXiv:2305.15324}.
+\bibitem{anderljung2023} M. Anderljung et al. Frontier AI regulation: Managing emerging risks to public safety. 2023. \href{https://arxiv.org/abs/2307.03718}{arXiv:2307.03718}.
+\bibitem{aisi2024} International Network of AI Safety Institutes. \emph{Mission statement}, 21 November 2024. \href{https://www.ised-isde.canada.ca/site/ised/en/international-network-ai-safety-institutes-mission-statement}{Government of Canada publication}.
+\bibitem{cantwell2021} G. T. Cantwell, A. Kirkley and M. E. J. Newman. The friendship paradox in real and model networks. \emph{Journal of Complex Networks}, 9(2), cnab011, 2021. \href{https://doi.org/10.1093/comnet/cnab011}{doi:10.1093/comnet/cnab011}; \href{https://arxiv.org/abs/2012.03991}{arXiv:2012.03991}, Eqs. (6)--(7).
+\bibitem{shortle2018} J. F. Shortle, J. M. Thompson, D. Gross and C. M. Harris. \emph{Fundamentals of Queueing Theory}, 5th ed., Wiley, 2018. \href{https://doi.org/10.1002/9781119453765}{doi:10.1002/9781119453765}.
+\bibitem{zhao2005} L. Zhao, Y.-C. Lai, K. Park and N. Ye. Onset of traffic congestion in complex networks. \emph{Physical Review E}, 71, 026125, 2005. \href{https://doi.org/10.1103/PhysRevE.71.026125}{doi:10.1103/PhysRevE.71.026125}.
+\bibitem{zhao2007} L. Zhao, T. H. Cupertino, K. Park, Y.-C. Lai and X. Jin. Optimal structure of complex networks for minimizing traffic congestion. \emph{Chaos}, 17, 043103, 2007. \href{https://doi.org/10.1063/1.2790367}{doi:10.1063/1.2790367}.
+\bibitem{kleinrock1968} L. Kleinrock. Some results on the design of communication nets. \emph{Conference Record, International Conference on Communications}, Philadelphia, pp. 699--705, 1968. \href{https://www.lk.cs.ucla.edu/data/files/Kleinrock/Some\%20Results\%20on\%20the\%20Design\%20of\%20Communication\%20Nets.pdf}{Author-hosted paper}, Theorem 1.
+\bibitem{pollett2009} P. K. Pollett. Optimal capacity assignment in general queueing networks. In C. Pearce and E. Hunt (eds.), \emph{Optimization}, Springer, pp. 261--272, 2009. \href{https://doi.org/10.1007/978-0-387-98096-6_14}{doi:10.1007/978-0-387-98096-6\_14}.
+\bibitem{casper2026} S. Casper, K. Singh, M. Kamachee and J. Raedler. \emph{Do third-party frontier AI evaluations matter?} Belfer Center for Science and International Affairs, 18 November 2026. \href{https://www.belfercenter.org/index.php/research-analysis/do-third-party-frontier-ai-evaluations-matter}{Report page}.
+\bibitem{erdos1959} P. Erd\H{o}s and A. R\'enyi. On random graphs. I. \emph{Publicationes Mathematicae Debrecen}, 6, 290--297, 1959. \href{https://doi.org/10.5486/PMD.1959.6.3-4.12}{doi:10.5486/PMD.1959.6.3-4.12}.
+\bibitem{barabasi1999} A.-L. Barab\'asi and R. Albert. Emergence of scaling in random networks. \emph{Science}, 286(5439), 509--512, 1999. \href{https://doi.org/10.1126/science.286.5439.509}{doi:10.1126/science.286.5439.509}.
+\end{thebibliography}}
+\end{document}

@@ -1,0 +1,19 @@
+% Shared native TikZ styles adapted from the DRGS manuscript.
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,patterns,calc,positioning}
+\definecolor{navy}{RGB}{25,53,79}
+\definecolor{blue}{RGB}{36,87,125}
+\definecolor{rust}{RGB}{155,53,65}
+\definecolor{teal}{RGB}{24,116,98}
+\definecolor{purple}{RGB}{113,73,142}
+\definecolor{muted}{RGB}{87,94,102}
+\colorlet{bluepale}{blue!12}
+\colorlet{tealpale}{teal!12}
+\colorlet{rustpale}{rust!12}
+\tikzset{every picture/.style={font=\small},
+ institution/.style={circle,draw=blue,fill=bluepale,inner sep=0pt,minimum size=6mm,font=\small,line width=.7pt},
+ receiver/.style={institution,draw=rust,fill=rustpale,line width=.9pt},
+ referral/.style={-{Stealth[length=1.7mm]},line width=.65pt,draw=black!80},
+ conflict/.style={line width=.65pt,draw=black!80},
+ job/.style={draw=blue,fill=bluepale,minimum width=4.5mm,minimum height=5.5mm,inner sep=0pt},
+ fieldbox/.style={draw,rounded corners=1pt,fill=white,inner sep=5pt,align=center,font=\small}}
