@@ -26,9 +26,9 @@ Let a connected, undirected graph have $n$ nodes, adjacency matrix $A$ and node 
 
 The network quantity (borrowed from [Cantwell et al., 2021, arXiv version, Eqs. (6)–(7)](https://arxiv.org/abs/2012.03991)) and the resulting arrival rate are
 
-$$
+```math
 \kappa_i=\sum_j\frac{A_{ij}}{k_j},\qquad \lambda_i=\lambda\kappa_i.
-$$
+```
 
 The second identity follows from Poisson splitting and superposition. The queue at node $i$ is stationary only if $\lambda_i<\mu_i$; its stationary mean sojourn time is $W_i=(\mu_i-\lambda_i)^{-1}$.
 
@@ -38,9 +38,9 @@ The [report](report.pdf) proves three propositions:
 2. **Network-dependent stability:** with uniform service rate $\mu$, all queues are stationary if and only if $\lambda/\mu<1/\max_i\kappa_i$.
 3. **Minimax allocation:** given total service budget $B>n\lambda$, the unique allocation minimising the worst institutional mean sojourn time is
 
-$$
-\mu_i^*=\lambda\kappa_i+\frac{B-n\lambda}{n},\qquad W_{\max}^*=\frac{n}{B-n\lambda}.
-$$
+```math
+\mu_{i}^{\ast}=\lambda\kappa_{i}+\frac{B-n\lambda}{n},\qquad W_{\max}^{\ast}=\frac{n}{B-n\lambda}.
+```
 
 Notice that this equalises residual capacity, not utilisation. Nor does it necessarily minimise the request-weighted mean delay; the report discusses Kleinrock's classical square-root allocation for that alternative objective. The propositions are elementary deductions within the stated model, not claims of novel general queueing theory.
 
